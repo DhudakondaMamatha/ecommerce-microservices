@@ -11,20 +11,33 @@ spring:
           enabled: true
           lower-case-service-id: true
       routes:
+        # PUBLIC route — Login & Register (NO filter)
+        - id: auth-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/auth/**
+
+        # PROTECTED routes — require JWT
         - id: user-service
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
+          filters:
+            - AuthenticationFilter
 
         - id: product-service
           uri: lb://product-service
           predicates:
             - Path=/api/products/**
+          filters:
+            - AuthenticationFilter
 
         - id: order-service
           uri: lb://order-service
           predicates:
             - Path=/api/orders/**
+          filters:
+            - AuthenticationFilter
 
 eureka:
   client:
@@ -34,6 +47,10 @@ eureka:
     fetch-registry: true
   instance:
     prefer-ip-address: true
+
+jwt:
+  secret: 5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437
+
 management:
   tracing:
     sampling:
