@@ -6,10 +6,10 @@ import com.ecommerce.orderservice.dto.*;
 import com.ecommerce.orderservice.entity.Order;
 import com.ecommerce.orderservice.exception.InsufficientStockException;
 import com.ecommerce.orderservice.exception.ResourceNotFoundException;
+import com.ecommerce.orderservice.kafka.OrderEventProducer;
 import com.ecommerce.orderservice.repository.OrderRepository;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -25,20 +25,23 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserClient userClient;
     private final ProductClient productClient;
-    private final OrderService self;  // self-reference (the proxy)
+    private final OrderEventProducer orderEventProducer;  // ← NEW
+    private final OrderService self;
 
     public OrderService(OrderRepository orderRepository,
                         UserClient userClient,
                         ProductClient productClient,
+                        OrderEventProducer orderEventProducer,  // ← NEW
                         @Lazy OrderService self) {
         this.orderRepository = orderRepository;
         this.userClient = userClient;
         this.productClient = productClient;
+        this.orderEventProducer = orderEventProducer;  // ← NEW
         this.self = self;
     }
 
     public OrderResponse placeOrder(OrderRequest request) {
-        // Use 'self' instead of direct method call — this triggers the proxy!
+
         UserDto user = self.getUserById(request.getUserId());
         ProductDto product = self.getProductById(request.getProductId());
 
@@ -63,8 +66,22 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // Update stock through self too
         self.updateStock(product.getId(), product.getStock() - request.getQuantity());
+
+        // ⭐ NEW: Publish event to Kafka!
+        OrderEvent event = OrderEvent.builder()
+                .orderId(savedOrder.getId())
+                .userId(user.getId())
+                .userEmail(user.getEmail())
+                .userName(user.getName())
+                .productId(product.getId())
+                .productName(product.getName())
+                .quantity(savedOrder.getQuantity())
+                .totalPrice(savedOrder.getTotalPrice())
+                .status(savedOrder.getStatus())
+                .build();
+
+        orderEventProducer.sendOrderPlacedEvent(event);
 
         return buildOrderResponse(savedOrder, user, product);
     }
@@ -105,7 +122,6 @@ public class OrderService {
 
     public void updateStockFallback(Long productId, Integer newStock, Throwable ex) {
         log.warn("Could not update stock for productId: {}", productId);
-        // Don't throw — order is already placed
     }
 
     public OrderResponse getOrderById(Long id) {

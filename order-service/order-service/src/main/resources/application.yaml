@@ -13,6 +13,12 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
 eureka:
   client:
     service-url:
@@ -21,6 +27,7 @@ eureka:
     fetch-registry: true
   instance:
     prefer-ip-address: true
+
 resilience4j:
   circuitbreaker:
     instances:
@@ -66,7 +73,7 @@ management:
     tracing:
       endpoint: http://localhost:9411/api/v2/spans
 
-# URLs of other microservices (we'll improve this later with Eureka)
+# URLs of other microservices
 user-service:
   url: http://localhost:8081
 

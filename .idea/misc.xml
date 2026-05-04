@@ -9,6 +9,7 @@
         <option value="$PROJECT_DIR$/order-service/order-service/pom.xml" />
         <option value="$PROJECT_DIR$/discovery(eureka)-server/discovery-eureka-server/pom.xml" />
         <option value="$PROJECT_DIR$/api-gateway/api-gateway/pom.xml" />
+        <option value="$PROJECT_DIR$/notification-service/notification-service/pom.xml" />
       </list>
     </option>
   </component>
